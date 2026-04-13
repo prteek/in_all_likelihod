@@ -14,6 +14,7 @@ from typing import Tuple
 
 import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
 import seaborn as sns
 from seaborn import objects as so
 
@@ -147,7 +148,38 @@ def main() -> None:
         # Add the line layer using the group's layer-specific data and mapping y -> "pdf".
         p.add(so.Line(linewidth=2), data=layer_df, y="pdf")
 
-    p.show()
+    # Render the object-API plot to a Matplotlib Figure/Axes and ensure it is both saved
+    # and shown. This avoids silent non-display in some environments (headless/backends).
+    fig_or_ax = p.plot(pyplot=True)
+
+    # Determine a Figure object (fig_or_ax may be a Figure or an Axes)
+    fig = None
+    if hasattr(fig_or_ax, "savefig"):
+        fig = fig_or_ax  # likely a Figure
+    elif hasattr(fig_or_ax, "figure"):
+        fig = fig_or_ax.figure  # an Axes -> use its parent Figure
+
+    if fig is not None:
+        out_fname = "out.png"
+        try:
+            fig.savefig(out_fname, bbox_inches="tight")
+            print(f"Saved plot to {out_fname}")
+        except Exception as exc:
+            print(f"Warning: saving figure failed: {exc}")
+
+        # Try to show the figure. Figure.show() is not always reliable, so call
+        # matplotlib.pyplot.show(block=True) as a final attempt.
+        try:
+            fig.show()
+        except Exception:
+            pass
+
+    # Final attempt to display (blocks until window closed on interactive backends).
+    try:
+        plt.show(block=True)
+    except Exception:
+        # If even plt.show fails, at least the image should be saved to out.png.
+        pass
 
 
 if __name__ == "__main__":
