@@ -42,30 +42,45 @@ def read_planet_data(filepath='planet.dat'):
 
 if __name__ == '__main__':
     #%%
-    import matplotlib.pyplot as plt
     import numpy as np
+    import pandas as pd
+    from plotnine import ggplot, aes, geom_point, geom_line, labs, scale_y_log10, theme_minimal, element_text
 
     # Example usage:
     x_data = read_planet_data()
 
     # Take the second element of the list (distances) and normalise by third entry in distance list (Earth)
     distances = x_data[1]
-    normalized_distances = np.array([d / distances[2] for d in distances])*10
+    normalized_distances = np.array([d / distances[2] for d in distances]) * 10
 
     # Create an order vector 0:8
-    order = np.array([-1,0,1,2,4,5,6,7,8])
-    model = np.append([4], 4 + 3*2**order[1:])
+    order = np.array([-1, 0, 1, 2, 4, 5, 6, 7, 8])
+    model = np.append([4], 4 + 3 * 2 ** order[1:])
 
-    # implement the plot in plotnine instead, ai!
-    # Plot order against normalised distance using a line plot with points.
-    plt.figure(figsize=(10, 6))
-    plt.semilogy(order, normalized_distances, marker='o', linestyle=':')
-    plt.semilogy(order, model, marker='x', linestyle='--', label='Model: 4 + 3*2^n')
-    plt.xlabel('Planet Order')
-    plt.ylabel('Normalized Distance (relative to Earth)')
-    plt.title('Normalized Distances of Planets')
-    plt.grid(True)
-    plt.tight_layout()
-    plt.show()
+    # Prepare data for plotnine
+    plot_data = pd.DataFrame({
+        'Planet Order': order,
+        'Normalized Distance': normalized_distances,
+        'Model': model,
+        'Planet Name': x_data[0]
+    })
+
+    # Plot order against normalised distance using a line plot with points in plotnine
+    plot = (
+        ggplot(plot_data)
+        + aes(x='Planet Order', y='Normalized Distance', label='Planet Name')
+        + geom_point(size=3, fill='blue')
+        + geom_line(aes(y='Model'), linetype='dashed', color='red')
+        + geom_line(linetype='dotted', color='blue')
+        + labs(
+            title='Normalized Distances of Planets vs. Model',
+            y='Normalized Distance (relative to Earth)',
+            x='Planet Order'
+        )
+        + scale_y_log10()
+        + theme_minimal()
+        + element_text(angle=45, hjust=1)
+    )
+    print(plot) # Using print(plot) to display the plot
 
     #%%
