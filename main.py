@@ -1,54 +1,36 @@
 #!/usr/bin/env python3
-"""Seaborn demo using the functional API.
+"""Seaborn object-api demo (seaborn 0.12+).
 
-The object's API usage in the previous version raised:
-  TypeError: mark must be a Mark instance, not <class 'seaborn._stats.counting.Hist'>
+This script demonstrates the seaborn "object" API using the example
+"tips" dataset. It overlays a histogram (binned counts as bars) and a
+KDE using the object-oriented interface.
 
-To reliably demonstrate seaborn plotting across environments, this
-script uses the well-supported functional API (sns.histplot + sns.kdeplot).
 Run with: python main.py
 """
 
 from __future__ import annotations
 import seaborn as sns
-import matplotlib.pyplot as plt
+from seaborn import objects as so
 
 
 def main() -> None:
-    """Load example data and show a histogram with an overlaid KDE using seaborn's functional API."""
+    """Load example data and show a histogram with an overlaid KDE using the object API."""
     sns.set_theme(style="whitegrid")
 
     df = sns.load_dataset("tips")
 
-    fig, ax = plt.subplots()
-
-    # Histogram (density) by time of day
-    sns.histplot(
-        data=df,
-        x="total_bill",
-        hue="time",
-        bins=25,
-        stat="density",
-        alpha=0.6,
-        ax=ax,
+    # Build the plot using the object API:
+    # - so.Hist computes the histogram bins (a stat)
+    # - so.Bars draws the binned bars (a mark)
+    # - so.KDE computes the kernel density (a stat)
+    # - so.Line draws the KDE as a line (a mark)
+    p = (
+        so.Plot(df, x="total_bill", color="time")
+        .add(so.Hist(bins=25), so.Bars(alpha=0.6))
+        .add(so.KDE(), so.Line(linewidth=2))
     )
 
-    # Overlay KDEs for each hue level; common_norm=False keeps each KDE on its own scale
-    sns.kdeplot(
-        data=df,
-        x="total_bill",
-        hue="time",
-        common_norm=False,
-        ax=ax,
-        linewidth=2,
-    )
-
-    ax.set_title("Total bill distribution by time (histogram + KDE)")
-    ax.set_xlabel("Total bill")
-    ax.set_ylabel("Density")
-
-    fig.tight_layout()
-    plt.show()
+    p.show()
 
 
 if __name__ == "__main__":
