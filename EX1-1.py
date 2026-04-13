@@ -39,14 +39,28 @@ def read_planet_data(filepath='planet.dat'):
     # and subsequent elements are numerical vectors.
     x = [names, distances, diameters, masses, rotations, revolutions, moons]
     return x
-#%%
+
 if __name__ == '__main__':
-    #%%
+    import matplotlib.pyplot as plt
+    import numpy as np
+
     # Example usage:
     x_data = read_planet_data()
 
-    #%%
-    # AI:
-    # - Take the second element of the list (distances) and normalise by third entry in distance list (Earth) and create a normalised distance array.
-    # - Create an order vector 0:8
-    # - Plot order against normalised distance using a line plot with points. ai!
+    # Take the second element of the list (distances) and normalise by third entry in distance list (Earth)
+    distances = x_data[1]
+    normalized_distances = [d / distances[2] for d in distances]
+
+    # Create an order vector 0:8
+    order = np.arange(len(normalized_distances))
+
+    # Plot order against normalised distance using a line plot with points.
+    plt.figure(figsize=(10, 6))
+    plt.plot(order, normalized_distances, marker='o', linestyle='-')
+    plt.xlabel('Planet Order')
+    plt.ylabel('Normalized Distance (relative to Earth)')
+    plt.title('Normalized Distances of Planets')
+    plt.grid(True)
+    plt.xticks(order, x_data[0], rotation=45, ha='right')
+    plt.tight_layout()
+    plt.show()
