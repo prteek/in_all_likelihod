@@ -6,6 +6,9 @@ import sys
 
 import numpy as np
 import matplotlib.pyplot as plt
+import seaborn as sns
+
+sns.set_theme(style="whitegrid")
 
 try:
     from scipy.stats import gamma as sp_gamma
@@ -53,9 +56,10 @@ def plot_gamma_hist_with_fit(seed: int = 0, n_samples: int = 1000, shape: float 
         fitted_shape, fitted_scale = fit_gamma_moments(sample)
         loc = 0.0
 
-    # Plot histogram
+    # Plot histogram using seaborn object API
+    sns.set_style("whitegrid")
     fig, ax = plt.subplots()
-    ax.hist(sample, bins=30, density=True, alpha=0.6, color="C0", label="sample histogram")
+    sns.histplot(sample, bins=30, stat="density", alpha=0.6, color="C0", label="sample histogram", ax=ax)
 
     xs = np.linspace(np.min(sample), np.max(sample), 300)
     if SCIPY_AVAILABLE:
@@ -71,7 +75,7 @@ def plot_gamma_hist_with_fit(seed: int = 0, n_samples: int = 1000, shape: float 
             return coef * x_pos**(k - 1) * np.exp(-x_pos / theta)
         pdf = pdf_no_scipy(xs)
 
-    ax.plot(xs, pdf, "r-", lw=2, label=f"fitted gamma (shape={fitted_shape:.3f}, scale={fitted_scale:.3f})")
+    sns.lineplot(x=xs, y=pdf, ax=ax, color="r", linewidth=2, label=f"fitted gamma (shape={fitted_shape:.3f}, scale={fitted_scale:.3f})")
     ax.set_xlabel("Value")
     ax.set_ylabel("Density")
     ax.set_title("Histogram and fitted Gamma distribution")
