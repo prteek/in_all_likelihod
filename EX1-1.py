@@ -66,12 +66,11 @@ if __name__ == '__main__':
     })
 
     # Plot order against normalised distance using a line plot with points in plotnine
-    # add legend to identify data and model lines, ai!
     plot = (
-        ggplot(plot_data, aes(x='Planet Order', y='Normalized Distance'))
-        + geom_point(aes(color="'Planets'"), size=3, fill='blue')
+        ggplot(plot_data, aes(x='Planet Order', y='Normalized Distance', color='Legend'))
+        + geom_point(aes(color="'Planets'"), size=3)
         + geom_line(aes(y='Model', color="'Model'"), linetype='dashed')
-        + geom_line(aes(color="'Normalized Distance'"), linetype='dotted') # Added a label for the normalized distance line
+        + geom_line(aes(color="'Normalized Distance'"), linetype='dotted')
         + labs(
             title='Normalized Distances of Planets vs. Model',
             y='Normalized Distance (relative to Earth)',
