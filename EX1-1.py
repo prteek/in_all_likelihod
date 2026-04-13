@@ -1,3 +1,4 @@
+#%%
 def read_planet_data(filepath='planet.dat'):
     """
     Reads planet data from a specified file, skipping the first 5 lines.
@@ -21,7 +22,7 @@ def read_planet_data(filepath='planet.dat'):
         # Skip the first 5 lines
         for _ in range(5):
             next(f)
-        
+
         for line in f:
             parts = line.strip().split()
             if len(parts) >= 7: # Ensure there are enough parts
@@ -38,15 +39,14 @@ def read_planet_data(filepath='planet.dat'):
     # and subsequent elements are numerical vectors.
     x = [names, distances, diameters, masses, rotations, revolutions, moons]
     return x
-
+#%%
 if __name__ == '__main__':
+    #%%
     # Example usage:
     x_data = read_planet_data()
-    print("Planet Data (x):")
-    print(f"Names: {x_data[0]}")
-    print(f"Distances: {x_data[1]}")
-    print(f"Diameters: {x_data[2]}")
-    print(f"Masses: {x_data[3]}")
-    print(f"Rotations: {x_data[4]}")
-    print(f"Revolutions: {x_data[5]}")
-    print(f"Moons: {x_data[6]}")
+
+    #%%
+    # AI:
+    # - Take the second element of the list (distances) and normalise by third entry in distance list (Earth) and create a normalised distance array.
+    # - Create an order vector 0:8
+    # - Plot order against normalised distance using a line plot with points. ai!
