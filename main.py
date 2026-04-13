@@ -18,17 +18,19 @@ def main() -> None:
     sns.set_theme(style="whitegrid")
 
     df = sns.load_dataset("tips")
+    if df is None:
+        raise SystemExit("Failed to load the 'tips' dataset via seaborn.load_dataset('tips').")
 
     # Build the plot using the object API:
     # - so.Hist computes the histogram bins (a stat)
     # - so.Bars draws the binned bars (a mark)
     # - so.KDE computes the kernel density (a stat)
     # - so.Line draws the KDE as a line (a mark)
-    # NOTE: Plot.add expects the mark first and the stat second (or use named args).
+    # NOTE: Plot.add expects the mark first and the stat second (positional args).
     p = (
         so.Plot(df, x="total_bill", color="time")
-        .add(mark=so.Bars(alpha=0.6), stat=so.Hist(bins=25))
-        .add(mark=so.Line(linewidth=2), stat=so.KDE())
+        .add(so.Bars(alpha=0.6), so.Hist(bins=25))
+        .add(so.Line(linewidth=2), so.KDE())
     )
 
     p.show()
