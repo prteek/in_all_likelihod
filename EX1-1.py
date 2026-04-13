@@ -41,6 +41,7 @@ def read_planet_data(filepath='planet.dat'):
     return x
 
 if __name__ == '__main__':
+    #%%
     import matplotlib.pyplot as plt
     import numpy as np
 
@@ -49,18 +50,20 @@ if __name__ == '__main__':
 
     # Take the second element of the list (distances) and normalise by third entry in distance list (Earth)
     distances = x_data[1]
-    normalized_distances = [d / distances[2] for d in distances]
+    normalized_distances = np.array([d / distances[2] for d in distances])*10
 
     # Create an order vector 0:8
-    order = np.arange(len(normalized_distances))
+    order = np.array([-1,0,1,2,4,5,6,7,8])
 
     # Plot order against normalised distance using a line plot with points.
     plt.figure(figsize=(10, 6))
+    # plot on log scale , ai!
     plt.plot(order, normalized_distances, marker='o', linestyle='-')
     plt.xlabel('Planet Order')
     plt.ylabel('Normalized Distance (relative to Earth)')
     plt.title('Normalized Distances of Planets')
     plt.grid(True)
-    plt.xticks(order, x_data[0], rotation=45, ha='right')
     plt.tight_layout()
     plt.show()
+
+    #%%
