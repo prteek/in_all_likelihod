@@ -8,31 +8,18 @@ Run with: python main.py
 """
 
 from __future__ import annotations
+import seaborn as sns
+from seaborn import objects as so
+
+# Ensure seaborn is new enough to provide the object API (seaborn 0.12+)
+_sv = getattr(sns, "__version__", "0")
 try:
-    import seaborn as sns
-    from seaborn import objects as so
+    _major, _minor = [int(x) for x in _sv.split(".")[:2]]
+except Exception:
+    _major, _minor = 0, 0
 
-    # Ensure seaborn is new enough to provide the object API (seaborn 0.12+)
-    _sv = getattr(sns, "__version__", "0")
-    try:
-        _major, _minor = [int(x) for x in _sv.split(".")[:2]]
-    except Exception:
-        _major, _minor = 0, 0
-
-    if _major == 0 and _minor < 12:
-        import sys
-        print(f"Seaborn version {_sv!s} detected. This script requires seaborn>=0.12 (object API).")
-        print("Install it with:")
-        print("    python -m pip install 'seaborn>=0.12'")
-        sys.exit(1)
-
-except Exception as exc:
-    import sys
-    print("This script requires the 'seaborn' package (version 0.12+). Install it with:")
-    print("    python -m pip install 'seaborn>=0.12'")
-    print()
-    print("Original import error:", exc)
-    sys.exit(1)
+if _major == 0 and _minor < 12:
+    raise RuntimeError(f"Seaborn version {_sv!s} detected. This script requires seaborn>=0.12 (object API).")
 
 
 def main() -> None:
