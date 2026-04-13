@@ -67,8 +67,7 @@ if __name__ == '__main__':
 
     # Plot order against normalised distance using a line plot with points in plotnine
     plot = (
-        ggplot(plot_data)
-        + aes(x='Planet Order', y='Normalized Distance', label='Planet Name')
+        ggplot(plot_data, aes(x='Planet Order', y='Normalized Distance'))
         + geom_point(size=3, fill='blue')
         + geom_line(aes(y='Model'), linetype='dashed', color='red')
         + geom_line(linetype='dotted', color='blue')
