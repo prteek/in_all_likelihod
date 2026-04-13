@@ -66,6 +66,7 @@ if __name__ == '__main__':
     })
 
     # Plot order against normalised distance using a line plot with points in plotnine
+    # add legend to identify data and model lines, ai!
     plot = (
         ggplot(plot_data, aes(x='Planet Order', y='Normalized Distance'))
         + geom_point(aes(color="'Planets'"), size=3, fill='blue')
