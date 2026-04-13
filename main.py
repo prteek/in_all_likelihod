@@ -1,40 +1,54 @@
 #!/usr/bin/env python3
-"""Seaborn object-api demo.
+"""Seaborn demo using the functional API.
 
-This small script demonstrates the seaborn "object" API (seaborn 0.12+).
-It loads the example "tips" dataset and overlays a histogram and KDE
-using seaborn.objects. The script is intentionally minimal.
+The object's API usage in the previous version raised:
+  TypeError: mark must be a Mark instance, not <class 'seaborn._stats.counting.Hist'>
+
+To reliably demonstrate seaborn plotting across environments, this
+script uses the well-supported functional API (sns.histplot + sns.kdeplot).
 Run with: python main.py
 """
 
 from __future__ import annotations
 import seaborn as sns
-from seaborn import objects as so
-
-# Ensure seaborn is new enough to provide the object API (seaborn 0.12+)
-_sv = getattr(sns, "__version__", "0")
-try:
-    _major, _minor = [int(x) for x in _sv.split(".")[:2]]
-except Exception:
-    _major, _minor = 0, 0
-
-if _major == 0 and _minor < 12:
-    raise RuntimeError(f"Seaborn version {_sv!s} detected. This script requires seaborn>=0.12 (object API).")
+import matplotlib.pyplot as plt
 
 
 def main() -> None:
-    """Load example data and show a histogram with an overlaid KDE using the object API."""
+    """Load example data and show a histogram with an overlaid KDE using seaborn's functional API."""
+    sns.set_theme(style="whitegrid")
+
     df = sns.load_dataset("tips")
 
-    # Create a Plot with total_bill on the x-axis and color by time of day.
-    p = so.Plot(df, x="total_bill", color="time")
+    fig, ax = plt.subplots()
 
-    # Add a histogram and a kernel density estimate (KDE) layer.
-    p = p.add(so.Hist(bins=25), alpha=0.6)
-    p = p.add(so.KDE(), linewidth=2)
+    # Histogram (density) by time of day
+    sns.histplot(
+        data=df,
+        x="total_bill",
+        hue="time",
+        bins=25,
+        stat="density",
+        alpha=0.6,
+        ax=ax,
+    )
 
-    # Render the figure.
-    p.show()
+    # Overlay KDEs for each hue level; common_norm=False keeps each KDE on its own scale
+    sns.kdeplot(
+        data=df,
+        x="total_bill",
+        hue="time",
+        common_norm=False,
+        ax=ax,
+        linewidth=2,
+    )
+
+    ax.set_title("Total bill distribution by time (histogram + KDE)")
+    ax.set_xlabel("Total bill")
+    ax.set_ylabel("Density")
+
+    fig.tight_layout()
+    plt.show()
 
 
 if __name__ == "__main__":
