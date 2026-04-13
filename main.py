@@ -24,10 +24,11 @@ def main() -> None:
     # - so.Bars draws the binned bars (a mark)
     # - so.KDE computes the kernel density (a stat)
     # - so.Line draws the KDE as a line (a mark)
+    # NOTE: Plot.add expects the mark first and the stat second (or use named args).
     p = (
         so.Plot(df, x="total_bill", color="time")
-        .add(so.Hist(bins=25), so.Bars(alpha=0.6))
-        .add(so.KDE(), so.Line(linewidth=2))
+        .add(mark=so.Bars(alpha=0.6), stat=so.Hist(bins=25))
+        .add(mark=so.Line(linewidth=2), stat=so.KDE())
     )
 
     p.show()
