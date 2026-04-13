@@ -57,8 +57,7 @@ if __name__ == '__main__':
 
     # Plot order against normalised distance using a line plot with points.
     plt.figure(figsize=(10, 6))
-    # plot on log scale , ai!
-    plt.plot(order, normalized_distances, marker='o', linestyle='-')
+    plt.semilogy(order, normalized_distances, marker='o', linestyle='-')
     plt.xlabel('Planet Order')
     plt.ylabel('Normalized Distance (relative to Earth)')
     plt.title('Normalized Distances of Planets')
