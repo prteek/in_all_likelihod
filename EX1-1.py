@@ -54,10 +54,11 @@ if __name__ == '__main__':
 
     # Create an order vector 0:8
     order = np.array([-1,0,1,2,4,5,6,7,8])
-
+    model = np.append([4], 4 + 3*2**order[1:])
     # Plot order against normalised distance using a line plot with points.
     plt.figure(figsize=(10, 6))
-    plt.semilogy(order, normalized_distances, marker='o', linestyle='-')
+    plt.semilogy(order, normalized_distances, marker='o', linestyle=':')
+    plt.semilogy(order, model, marker='x', linestyle='--', label='Model: 4 + 3*2^n')
     plt.xlabel('Planet Order')
     plt.ylabel('Normalized Distance (relative to Earth)')
     plt.title('Normalized Distances of Planets')
