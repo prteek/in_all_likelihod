@@ -78,7 +78,7 @@ if __name__ == '__main__':
         )
         + scale_y_log10()
         + theme_minimal()
-        + element_text(angle=45, hjust=1)
+        + theme(axis_text_x=element_text(angle=45, hjust=1))
     )
     print(plot) # Using print(plot) to display the plot
 
