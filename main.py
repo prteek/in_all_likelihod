@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+#%%
 """Seaborn object-api demo (seaborn 0.12+).
 
 This script demonstrates the seaborn "object" API using the example
@@ -180,7 +181,7 @@ def main() -> None:
     except Exception:
         # If even plt.show fails, at least the image should be saved to out.png.
         pass
-
+#%%
 
 if __name__ == "__main__":
     main()
