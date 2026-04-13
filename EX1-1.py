@@ -70,7 +70,7 @@ if __name__ == '__main__':
         ggplot(plot_data, aes(x='Planet Order', y='Normalized Distance', color='Legend'))
         + geom_point(aes(color="'Planets'"), size=3)
         + geom_line(aes(y='Model', color="'Model'"), linetype='dashed')
-        + geom_line(aes(color="'Normalized Distance'"), linetype='dotted')
+        + geom_line(aes(color="'Planets'"), linetype='dotted')
         + labs(
             title='Normalized Distances of Planets vs. Model',
             y='Normalized Distance (relative to Earth)',
@@ -78,7 +78,6 @@ if __name__ == '__main__':
         )
         + scale_y_log10()
         + theme_minimal()
-        + theme(axis_text_x=element_text(angle=45, hjust=1))
     )
     plot
     #%%
