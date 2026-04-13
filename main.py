@@ -26,6 +26,7 @@ def main() -> None:
     # - so.Bars draws the binned bars (a mark)
     # - so.KDE computes the kernel density (a stat)
     # - so.Line draws the KDE as a line (a mark)
+    # add a gamma distribution fit instead of KDE for each , ai!
     # NOTE: Plot.add expects the mark first and the stat second (positional args).
     p = (
         so.Plot(df, x="total_bill", color="time")
