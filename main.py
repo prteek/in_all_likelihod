@@ -7,3 +7,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # plot a histogram and fitted gamma distribution for a random sample of data, ai!
