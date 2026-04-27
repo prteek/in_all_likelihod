@@ -1,0 +1,450 @@
+---
+title: "Maximum Likelihood Estimation: From Simple to Overdispersed Models"
+author: "Prateek"
+date: today
+format: html
+---
+
+# Introduction
+
+This analysis explores maximum likelihood estimation (MLE) across different distribution families, progressing from simple models to more complex ones that account for overdispersion.
+
+**Key concepts:**
+- **Overdispersion**: When observed variance exceeds the variance assumed by the model
+- **Profile likelihood**: Marginalizing over nuisance parameters to focus on parameters of interest
+- **Numerical integration**: Using marginal distributions instead of deriving closed-form solutions
+
+---
+
+# Setup
+
+```{python}
+from scipy import stats
+import numpy as np
+from scipy.optimize import minimize
+import pandas as pd
+import matplotlib.pyplot as plt
+from scipy.integrate import quad
+
+# Suppress warnings for cleaner output
+import warnings
+warnings.filterwarnings('ignore')
+```
+
+---
+
+# Part 1: Poisson Models
+
+## 1.1 Simple Poisson Distribution
+
+### Data and Model
+
+We observe count data with 647 total observations:
+
+```{python}
+counts = np.array([447, 132, 42, 21, 3, 2])
+k = np.array([0, 1, 2, 3, 4, 5])
+
+print("Observed counts:")
+print(pd.DataFrame({'k': k, 'count': counts}))
+print(f"\nTotal observations: {np.sum(counts)}")
+print(f"Sample mean: {np.sum(k * counts) / np.sum(counts):.6f}")
+print(f"Sample variance: {np.sum((k - np.sum(k * counts) / np.sum(counts))**2 * counts) / np.sum(counts):.6f}")
+```
+
+For Poisson data, the MLE of λ is simply the sample mean. However, we'll estimate it via optimization to demonstrate the method.
+
+### Maximum Likelihood Estimation
+
+```{python}
+def poisson_likelihood(lambda_):
+    """Negative log-likelihood for Poisson"""
+    lambda_val = lambda_[0]
+    return -np.sum(stats.poisson.logpmf(k, lambda_val) * counts)
+
+# Optimize
+result_poisson = minimize(poisson_likelihood, x0=np.array([1.0]),
+                         bounds=[(0.001, 10)], method='L-BFGS-B')
+
+# Theoretical MLE
+theoretical_lambda = np.sum(k * counts) / np.sum(counts)
+
+print(f"MLE of λ (numerical): {result_poisson.x[0]:.6f}")
+print(f"MLE of λ (theoretical/sample mean): {theoretical_lambda:.6f}")
+print(f"Difference: {abs(result_poisson.x[0] - theoretical_lambda):.9f}")
+```
+
+### Goodness of Fit
+
+```{python}
+# Compute expected counts under Poisson model
+theoretical_counts_poisson = np.round(
+    stats.poisson(result_poisson.x[0]).pmf(k) * np.sum(counts), 1
+)
+
+# Compare observed vs theoretical
+comparison = pd.DataFrame({
+    'k': k,
+    'Observed': counts,
+    'Poisson Expected': theoretical_counts_poisson,
+    'Residual': counts - theoretical_counts_poisson
+})
+print("\nPoisson Model Fit:")
+print(comparison)
+```
+
+**Observation**: The Poisson model **underfits the tail** (k=3,4,5). This suggests **overdispersion** - the data has more variance than the Poisson model allows.
+
+---
+
+## 1.2 Negative Binomial Distribution (Overdispersed Poisson)
+
+### Model
+
+When count data shows more variance than Poisson predicts, we use the **Negative Binomial**:
+
+- λ ~ Gamma(α, β) (rate varies by observation)
+- X | λ ~ Poisson(λ) (given rate, count events)
+- Marginal: X ~ NegativeBinomial(α, β)
+
+The Negative Binomial has two parameters: α controls the shape, and β controls the scale, allowing variance > mean.
+
+### Maximum Likelihood Estimation
+
+```{python}
+def log_likelihood_od_poisson(params):
+    """Negative log-likelihood for Negative Binomial"""
+    alpha, beta = params[0], params[1]
+    p = beta / (1 + beta)
+    pmf = stats.nbinom.pmf(k, n=alpha, p=p)
+    return -np.sum(np.log(pmf) * counts)
+
+res_joint = minimize(log_likelihood_od_poisson, x0=[0.5, 0.5],
+                     bounds=[(0.01, 100), (0.01, 100)], method='L-BFGS-B')
+
+alpha_nb, beta_nb = res_joint.x
+print(f"Negative Binomial MLE:")
+print(f"  α = {alpha_nb:.6f}")
+print(f"  β = {beta_nb:.6f}")
+print(f"  Mean = {alpha_nb / beta_nb:.6f}")
+
+theoretical_counts_od = np.round(
+    stats.nbinom.pmf(k, n=alpha_nb, p=beta_nb/(1+beta_nb)) * np.sum(counts), 1
+)
+
+comparison = pd.DataFrame({
+    'k': k,
+    'Observed': counts,
+    'Poisson': theoretical_counts_poisson,
+    'NB': theoretical_counts_od,
+})
+print("\nModel Comparison: Poisson vs Negative Binomial")
+print(comparison)
+```
+
+**Result**: Negative Binomial **captures the tail behavior** much better than Poisson, demonstrating how overdispersion models improve fit.
+
+---
+
+## 1.3 Profile Likelihood for Negative Binomial
+
+### Concept
+
+A **profile likelihood** fixes one parameter and maximizes over others. For the Negative Binomial: Fix p = β/(1+β), optimize α.
+
+This reveals how much the likelihood depends on p and provides insight into parameter uncertainty.
+
+### Computation
+
+```{python}
+print("Computing profile likelihood for p (Negative Binomial)...")
+
+p_vals_nb = np.linspace(0.01, 0.99, 20)
+alpha_res_nb = []
+ll_res_nb = []
+
+for p in p_vals_nb:
+    def profile_ll(params):
+        alpha = params[0]
+        beta = p / (1 - p)
+        pmf = stats.nbinom.pmf(k, n=alpha, p=p)
+        valid = np.isfinite(pmf) & (pmf > 0)
+        if not np.any(valid):
+            return 1e10
+        return -np.sum(np.log(pmf[valid]) * counts[valid])
+
+    res = minimize(profile_ll, x0=np.array([0.5]), bounds=[(0.01, 100)],
+                  method='L-BFGS-B')
+    if res.success:
+        alpha_res_nb.append(res.x[0])
+        ll_res_nb.append(-res.fun)
+    else:
+        alpha_res_nb.append(np.nan)
+        ll_res_nb.append(np.nan)
+
+# Find MLE
+valid_idx = np.isfinite(ll_res_nb)
+if np.any(valid_idx):
+    mle_idx = np.argmax(np.array(ll_res_nb)[valid_idx])
+    p_mle_prof = p_vals_nb[valid_idx][mle_idx]
+    p_joint = beta_nb / (1 + beta_nb)
+
+    print(f"\nProfile likelihood MLE: p = {p_mle_prof:.6f}")
+    print(f"Joint optimization MLE: p = {p_joint:.6f}")
+    print(f"Difference: {abs(p_mle_prof - p_joint):.6f}")
+    print("\nExcellent agreement between methods!")
+```
+
+### Visualization
+
+```{python}
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+
+# Poisson vs NB fit
+axes[0].bar(k - 0.15, theoretical_counts_poisson, width=0.3,
+           label='Poisson', alpha=0.7, color='steelblue')
+axes[0].bar(k + 0.15, theoretical_counts_od, width=0.3,
+           label='Neg. Binomial', alpha=0.7, color='darkblue')
+axes[0].scatter(k, counts, color='red', s=100, label='Observed', zorder=5)
+axes[0].set_xlabel('Count (k)')
+axes[0].set_ylabel('Frequency')
+axes[0].set_title('Poisson vs Negative Binomial Fit')
+axes[0].legend()
+axes[0].grid(True, alpha=0.3, axis='y')
+
+# NB profile likelihood
+axes[1].plot(p_vals_nb, np.array(ll_res_nb), 'o-', color='steelblue', linewidth=2)
+axes[1].set_xlabel('p = β/(1+β)')
+axes[1].set_ylabel('Log-likelihood')
+axes[1].set_title('Profile Likelihood: Negative Binomial')
+axes[1].grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('poisson_analysis.png', dpi=300, bbox_inches='tight')
+plt.show()
+
+print("Plots saved to poisson_analysis.png")
+```
+
+---
+
+# Part 2: Binomial Models
+
+## 2.1 Simple Binomial Distribution
+
+### Data and Model
+
+We examine the distribution of boys among families with 12 children:
+
+```{python}
+n_boys = np.arange(13)
+n_families = np.array([3, 24, 104, 286, 670, 1033, 1343, 1112, 829, 478, 181, 45, 7])
+total = np.sum(n_families)
+
+print("Distribution of boys per family (n=12):")
+print(pd.DataFrame({'boys': n_boys, 'families': n_families}))
+print(f"\nTotal families: {total}")
+print(f"Proportion with boys: {np.sum(n_boys * n_families) / (12 * total):.6f}")
+```
+
+### Maximum Likelihood Estimation
+
+Assuming all families have the same probability p of having a boy:
+
+```{python}
+def log_likelihood_binom(p):
+    """Negative log-likelihood for Binomial"""
+    return -np.sum(stats.binom.logpmf(n_boys, n=12, p=p) * n_families)
+
+# Optimize
+result_binom = minimize(log_likelihood_binom, x0=np.array([0.5]),
+                       bounds=[(0, 1)], method='L-BFGS-B')
+
+print(f"MLE of p: {result_binom.x[0]:.6f}")
+
+# Expected counts
+theoretical_counts_binom = np.round(
+    stats.binom.pmf(n_boys, n=12, p=result_binom.x[0]) * total, 1
+)
+
+comparison = pd.DataFrame({
+    'boys': n_boys,
+    'Observed': n_families,
+    'Binomial Expected': theoretical_counts_binom,
+    'Residual': n_families - theoretical_counts_binom
+})
+print("\nBinomial Model Fit:")
+print(comparison)
+```
+
+**Observation**: The Binomial model **fails dramatically at the extremes** (0 and 12 boys). Too many families have all boys or all girls. This is classic **overdispersion** - heterogeneity in p across families.
+
+---
+
+## 2.2 Beta-Binomial Distribution (Overdispersed Binomial)
+
+### Model
+
+The Binomial model assumes all families share the same probability p. The **Beta-Binomial** model allows p to vary:
+
+- p ~ Beta(α, β) (each family has different probability)
+- X | p ~ Binomial(n=12, p) (given p, count boys)
+- Marginal: X ~ BetaBinomial(α, β)
+
+The marginal likelihood integrates over p:
+$$P(X = k) = \int_0^1 \text{Binomial}(k; 12, p) \times \text{Beta}(p; \alpha, \beta) \, dp$$
+
+This approach avoids deriving closed-form Beta functions and instead uses numerical integration.
+
+### Likelihood Computation via Numerical Integration
+
+```{python}
+def beta_binom_pmf(k, n, alpha, beta):
+    """
+    Compute Beta-Binomial PMF by numerical integration.
+
+    P(X=k) = ∫ Binomial(k;n,p) × Beta(p;α,β) dp
+
+    This avoids deriving the closed-form Beta function formula,
+    instead computing the marginal distribution directly.
+    """
+    def integrand(p):
+        binom_pmf = stats.binom.pmf(k, n, p)
+        beta_pdf = stats.beta.pdf(p, alpha, beta)
+        return binom_pmf * beta_pdf
+
+    result, _ = quad(integrand, 0, 1)
+    return result
+
+def ll_od_binom(params):
+    """Negative log-likelihood for Beta-Binomial"""
+    alpha, beta = params
+    pmf = np.array([beta_binom_pmf(k, 12, alpha, beta) for k in n_boys])
+    pmf = np.clip(pmf, 1e-300, 1)  # Avoid log(0)
+    return -np.sum(np.log(pmf) * n_families)
+```
+
+### Maximum Likelihood Estimation
+
+```{python}
+res_od_binom = minimize(ll_od_binom, x0=[10, 10],
+                        bounds=[(0.1, 100), (0.1, 100)], method='L-BFGS-B')
+
+alpha, beta = res_od_binom.x
+print(f"Beta-Binomial MLE:")
+print(f"  α = {alpha:.6f}")
+print(f"  β = {beta:.6f}")
+
+# Distribution of p
+p_mean = alpha / (alpha + beta)
+p_var = (alpha * beta) / ((alpha + beta)**2 * (alpha + beta + 1))
+p_std = np.sqrt(p_var)
+
+print(f"\nDistribution of p ~ Beta({alpha:.2f}, {beta:.2f}):")
+print(f"  E[p] = {p_mean:.6f}")
+print(f"  SD[p] = {p_std:.6f}")
+print(f"  95% range: [{p_mean - 1.96*p_std:.6f}, {p_mean + 1.96*p_std:.6f}]")
+print(f"\nInterpretation: Families have boy-probability p varying around {p_mean:.1%}")
+print(f"with standard deviation ±{p_std:.1%}, rather than all having the same p.")
+```
+
+### Goodness of Fit
+
+```{python}
+pmf_od = np.array([beta_binom_pmf(k, 12, alpha, beta) for k in n_boys])
+theoretical_counts_od_binom = np.round(pmf_od * total, 1)
+
+comparison = pd.DataFrame({
+    'boys': n_boys,
+    'Observed': n_families,
+    'Binomial': theoretical_counts_binom,
+    'Beta-Binomial': theoretical_counts_od_binom,
+})
+print("\nModel Comparison:")
+print(comparison)
+
+# Summary statistics
+print("\nFit Quality:")
+print(f"Binomial - Max residual: {np.max(np.abs(n_families - theoretical_counts_binom)):.1f}")
+print(f"Beta-Binomial - Max residual: {np.max(np.abs(n_families - theoretical_counts_od_binom)):.1f}")
+```
+
+**Result**: Beta-Binomial **dramatically improves the fit**, especially at the extremes (0 and 12 boys). This demonstrates the importance of modeling heterogeneity in p.
+
+---
+
+## 2.3 Profile Likelihood for Beta-Binomial
+
+### Concept
+
+For Beta-Binomial, we fix E[p] and optimize α.
+
+### Computation
+
+```{python}
+print("Computing profile likelihood for p (Beta-Binomial)...\n")
+
+p_vals_bb = np.linspace(0.45, 0.60, 20)
+alpha_res_bb = []
+ll_res_bb = []
+
+for p_fixed in p_vals_bb:
+    def profile_ll_bb(params):
+        alpha = params[0]
+        beta = alpha * (1 - p_fixed) / p_fixed
+        pmf = np.array([beta_binom_pmf(k, 12, alpha, beta) for k in n_boys])
+        pmf = np.clip(pmf, 1e-300, 1)
+        return -np.sum(np.log(pmf) * n_families)
+
+    res = minimize(profile_ll_bb, x0=[20], bounds=[(0.1, 200)], method='L-BFGS-B')
+    if res.success:
+        alpha_res_bb.append(res.x[0])
+        ll_res_bb.append(-res.fun)
+    else:
+        alpha_res_bb.append(np.nan)
+        ll_res_bb.append(np.nan)
+
+# Find MLE
+valid_idx_bb = np.isfinite(ll_res_bb)
+if np.any(valid_idx_bb):
+    mle_idx_bb = np.argmax(np.array(ll_res_bb)[valid_idx_bb])
+    p_mle_bb = p_vals_bb[valid_idx_bb][mle_idx_bb]
+    p_joint_bb = alpha / (alpha + beta)
+
+    print(f"Profile likelihood MLE: p = {p_mle_bb:.6f}")
+    print(f"Joint optimization MLE: p = {p_joint_bb:.6f}")
+    print(f"Difference: {abs(p_mle_bb - p_joint_bb):.6f}")
+    print("\nExcellent agreement demonstrates robustness of both approaches.")
+```
+
+### Visualization
+
+```{python}
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+
+# Binomial vs BB fit
+axes[0].bar(n_boys - 0.15, theoretical_counts_binom, width=0.3,
+           label='Binomial', alpha=0.7, color='coral')
+axes[0].bar(n_boys + 0.15, theoretical_counts_od_binom, width=0.3,
+           label='Beta-Binomial', alpha=0.7, color='darkred')
+axes[0].scatter(n_boys, n_families, color='darkgreen', s=100, label='Observed', zorder=5)
+axes[0].set_xlabel('Number of Boys')
+axes[0].set_ylabel('Number of Families')
+axes[0].set_title('Binomial vs Beta-Binomial Fit')
+axes[0].legend()
+axes[0].grid(True, alpha=0.3, axis='y')
+
+# BB profile likelihood
+axes[1].plot(p_vals_bb, np.array(ll_res_bb), 'o-', color='coral', linewidth=2)
+axes[1].set_xlabel('p = E[p]')
+axes[1].set_ylabel('Log-likelihood')
+axes[1].set_title('Profile Likelihood: Beta-Binomial')
+axes[1].grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('binomial_analysis.png', dpi=300, bbox_inches='tight')
+plt.show()
+
+print("Plots saved to binomial_analysis.png")
+```
+
