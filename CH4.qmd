@@ -21,7 +21,7 @@ This analysis explores maximum likelihood estimation (MLE) across different dist
 ```{python}
 from scipy import stats
 import numpy as np
-from scipy.optimize import minimize
+from scipy.optimize import minimize, approx_fprime
 import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.integrate import quad
@@ -448,3 +448,148 @@ plt.show()
 print("Plots saved to binomial_analysis.png")
 ```
 
+
+## Exercises
+
+### 4.1
+
+```{python}
+
+k_6 = np.arange(7)
+k_2 = np.arange(3)
+n_2 = np.array([42860, 89213, 47819])
+n_6 = np.array([1096, 6233, 15700, 22221, 17332, 7908, 1579])
+
+ll_2 = lambda theta: np.sum(stats.binom.logpmf(k_2, 2, theta)*n_2)
+ll_6 = lambda theta: np.sum(stats.binom.logpmf(k_6, 6, theta)*n_6)
+
+theta_space = np.linspace(0.001, 0.999, 100)
+plt.plot(theta_space, [ll_2(theta) for theta in theta_space], label='n=2')
+plt.show()
+
+plt.plot(theta_space, [ll_6(theta) for theta in theta_space], label='n=6')
+plt.show()
+
+res_2 = minimize(lambda theta: -ll_2(theta), x0=np.array([0.7]), bounds=[(1e-6, 1-1e-6)], method='L-BFGS-B')
+res_6 = minimize(lambda theta: -ll_6(theta), x0=np.array([0.3]), bounds=[(1e-6, 1-1e-6)], method='L-BFGS-B')
+
+print(f"MLE for n=2: {res_2.x[0]:.4f}")
+print(f"MLE for n=6: {res_6.x[0]:.4f}")
+
+```
+
+
+Combining the 2 data (by adding likelihoods)
+```{python}
+
+# For independent datasets, combined likelihood = product of individual likelihoods
+# In log scale: log L_comb = log L_2 + log L_6
+ll_comb = lambda theta: ll_2(theta) + ll_6(theta)
+
+plt.subplot()
+plt.plot(theta_space, [ll_comb(theta) for theta in theta_space])
+plt.show()
+
+res_comb = minimize(lambda theta: -ll_comb(theta), x0=np.array([0.5]), bounds=[(1e-6,1-1e-6)], method='L-BFGS-B')
+print(f"MLE for combined data: {res_comb.x[0]:.4f}")
+
+# Standard error: SE = 1 / sqrt(-d²LL/dθ²) at MLE using approx_fprime
+theta_mle = res_comb.x
+
+# Gradient function of log-likelihood
+def grad_ll(theta):
+    return approx_fprime(theta, ll_comb, epsilon=1e-6)
+
+# Second derivative: gradient of gradient (Hessian)
+second_deriv = approx_fprime(theta_mle, lambda x: grad_ll(x)[0], epsilon=1e-6)
+
+se = 1.0 / np.sqrt(-second_deriv[0])
+print(f"MLE: {theta_mle[0]:.6f}")
+print(f"Standard error: {se:.6f}")
+print(f"95% CI: [{theta_mle[0] - 1.96*se:.6f}, {theta_mle[0] + 1.96*se:.6f}]")
+
+
+# Goodness of fit for both datasets
+print("Goodness of Fit (n=2):")
+theoretical_counts_2 = stats.binom.pmf(k_2, 2, theta_mle[0]) * np.sum(n_2)
+comparison_2 = pd.DataFrame({
+    'k': k_2,
+    'Observed': n_2,
+    'Expected': np.round(theoretical_counts_2, 1)
+})
+print(comparison_2)
+
+print("\nGoodness of Fit (n=6):")
+theoretical_counts_6 = stats.binom.pmf(k_6, 6, theta_mle[0]) * np.sum(n_6)
+comparison_6 = pd.DataFrame({
+    'k': k_6,
+    'Observed': n_6,
+    'Expected': np.round(theoretical_counts_6, 1)
+})
+print(comparison_6)
+
+```
+
+
+### 4.4 c
+
+```{python}
+
+def pmf_X_given_p(n, k, p):
+    return stats.binom.pmf(k, n, p)
+
+def pmf_X(alpha, beta, k, n):
+    E_X, _ = quad(lambda p: pmf_X_given_p(n, k, p)*stats.beta.pdf(p, alpha, beta), 0, 1)
+    return E_X
+
+def ll_beta_binom(params):
+    alpha, beta = params
+    return - np.sum([np.log(pmf_X(alpha, beta, k_i, 6))*n_i for k_i, n_i in zip(k_6, n_6)])
+
+res = minimize(ll_beta_binom, x0=np.array([1.0, 1.0]), bounds=[(1e-6, None), (1e-6, None)], method='L-BFGS-B')
+
+theoretical_counts = np.array([pmf_X(res.x[0], res.x[1], k, 6)* np.sum(n_6) for k in k_6])
+
+print("Theoretical counts vs actual counts: ")
+comparison = pd.DataFrame({
+    'k': k_6,
+    'Observed': n_6,
+    'Expected': np.round(theoretical_counts, 1)
+})
+print(comparison)
+
+```
+
+Calculate the profile likelihood of the above pmf and compare to profile likelihood from ll_6(theta_space)
+
+```{python}
+
+theta_space = np.linspace(0.01, 0.99, 20)
+profile_ll_binom = np.array([ll_6(t) for t in theta_space])
+profile_ll_beta_binom = []
+
+for t_fixed in theta_space:
+
+    def profile_nll_beta_binom(params):
+        alpha = params[0]
+        beta = alpha/t_fixed - alpha
+        pmf = np.array([pmf_X(alpha, beta, k_i, 6) for k_i in k_6])
+        nll = -np.sum(np.log(pmf) * n_6)  # Log-likelihood
+        return nll
+
+    res = minimize(profile_nll_beta_binom, x0=[1], bounds=[(0.1, 100)], method='L-BFGS-B')
+    if res.success:
+        profile_ll_beta_binom.append(-res.fun)  # Convert negative LL back to LL
+    else:
+        profile_ll_beta_binom.append(np.nan)
+
+```
+
+
+```{python}
+plt.subplot()
+plt.plot(theta_space, profile_ll_binom, c='b')
+plt.plot(theta_space, np.array(profile_ll_beta_binom), c='g')
+plt.show()
+
+```
