@@ -449,9 +449,9 @@ print("Plots saved to binomial_analysis.png")
 ```
 
 
-## Exercises
+# Exercises
 
-### 4.1
+## 4.1
 
 ```{python}
 
@@ -479,7 +479,7 @@ print(f"MLE for n=6: {res_6.x[0]:.4f}")
 ```
 
 
-Combining the 2 data (by adding likelihoods)
+### Combining both the datasets (by adding likelihoods)
 ```{python}
 
 # For independent datasets, combined likelihood = product of individual likelihoods
@@ -531,7 +531,7 @@ print(comparison_6)
 ```
 
 
-### 4.4 c
+## 4.4 c
 
 ```{python}
 
@@ -560,7 +560,7 @@ print(comparison)
 
 ```
 
-Calculate the profile likelihood of the above pmf and compare to profile likelihood from ll_6(theta_space)
+### Calculate the profile likelihood of the above pmf and compare to profile likelihood from ll_6(theta_space)
 
 ```{python}
 
@@ -592,4 +592,211 @@ plt.plot(theta_space, profile_ll_binom, c='b')
 plt.plot(theta_space, np.array(profile_ll_beta_binom), c='g')
 plt.show()
 
+```
+
+
+## 4.6
+
+Naive fitting
+```{python}
+
+n_cycles = np.arange(1, 14)
+n_smokers = np.array([29, 16, 17, 4, 3, 9, 4, 5, 1, 1, 1, 3, 7])
+n_nonsmokers = np.array([198, 107, 55, 38, 18, 22, 7, 9, 5, 3, 6, 6, 12])
+
+print(
+    pd.DataFrame(
+        np.c_[n_cycles, n_smokers, n_nonsmokers],
+        columns=["Cycles", "Smokers", "Nonsmokers"],
+    )
+)
+
+
+def ll_geometric(p, k, count):
+    return np.sum(stats.geom.logpmf(k, p) * count)
+
+
+p_space = np.linspace(1e-6, 1 - 1e-6, 100)
+ll_smokers = [ll_geometric(p, n_cycles, n_smokers) for p in p_space]
+ll_nonsmokers = [ll_geometric(p, n_cycles, n_nonsmokers) for p in p_space]
+
+mle_smokers = minimize(
+    lambda p: -ll_geometric(p, n_cycles, n_smokers),
+    x0=[0.5],
+    bounds=[(1e-6, 1 - 1e-6)],
+    method="L-BFGS-B",
+)
+mle_nonsmokers = minimize(
+    lambda p: -ll_geometric(p, n_cycles, n_nonsmokers),
+    x0=[0.5],
+    bounds=[(1e-6, 1 - 1e-6)],
+    method="L-BFGS-B",
+)
+
+print("MLE Smokers:", mle_smokers.x[0])
+print("MLE Nonsmokers:", mle_nonsmokers.x[0])
+
+plt.subplot()
+plt.plot(p_space, ll_smokers, label="Smokers")
+plt.plot(p_space, ll_nonsmokers, label="Nonsmokers")
+plt.axvline(mle_smokers.x[0], color="r", linestyle="--", label="MLE Smokers")
+plt.axvline(mle_nonsmokers.x[0], color="g", linestyle="--", label="MLE Nonsmokers")
+plt.xlabel("p")
+plt.ylabel("Log-Likelihood")
+plt.legend()
+plt.show()
+
+```
+
+Goodness of fit
+```{python}
+
+theoretical_counts_smokers = stats.geom.pmf(n_cycles, mle_smokers.x[0]) * np.sum(
+    n_smokers
+)
+theoretical_counts_nonsmokers = stats.geom.pmf(n_cycles, mle_nonsmokers.x[0]) * np.sum(
+    n_nonsmokers
+)
+
+print("Theoretical counts vs actual counts (Smokers):")
+comparison_smokers = pd.DataFrame(
+    {
+        "Cycles": n_cycles,
+        "Observed": n_smokers,
+        "Expected": np.round(theoretical_counts_smokers, 1),
+    }
+)
+print(comparison_smokers)
+
+print("\nTheoretical counts vs actual counts (Nonsmokers):")
+comparison_nonsmokers = pd.DataFrame(
+    {
+        "Cycles": n_cycles,
+        "Observed": n_nonsmokers,
+        "Expected": np.round(theoretical_counts_nonsmokers, 1),
+    }
+)
+print(comparison_nonsmokers)
+
+pk_smokers = n_smokers / n_smokers.sum()
+pk_nonsmokers = n_nonsmokers / n_nonsmokers.sum()
+plt.subplot()
+plt.scatter(n_cycles, np.log(pk_smokers), label="Smokers")
+plt.plot(
+    n_cycles,
+    np.log(theoretical_counts_smokers / np.sum(theoretical_counts_smokers)),
+    label="Theoretical Smokers",
+)
+plt.scatter(n_cycles, np.log(pk_nonsmokers), label="Nonsmokers")
+plt.plot(
+    n_cycles,
+    np.log(theoretical_counts_nonsmokers / np.sum(theoretical_counts_nonsmokers)),
+    label="Theoretical Nonsmokers",
+)
+plt.xlabel("Cycles")
+plt.ylabel("Probability")
+plt.legend()
+plt.show()
+
+```
+
+Allow variation in probabilities
+
+```{python}
+
+
+def pmf_X_given_p(p, k):
+    return stats.geom.pmf(k, p)
+
+
+def pdf_p(p, params):
+    alpha, beta = params
+    return stats.beta.pdf(p, alpha, beta)
+
+
+def pmf_X(k, params):
+    expected_pmf = quad(lambda p: pmf_X_given_p(p, k) * pdf_p(p, params), 0, 1)[0]
+    return expected_pmf
+
+
+def ll_X(k, params, count):
+    return np.sum(np.log([pmf_X(k_i, params) for k_i in k]) * count)
+
+
+res_smokers = minimize(
+    lambda params: -ll_X(n_cycles, params, n_smokers),
+    x0=[1, 1],
+    bounds=[(1e-6, None), (1e-6, None)],
+    method="L-BFGS-B",
+)
+
+res_nonsmokers = minimize(
+    lambda params: -ll_X(n_cycles, params, n_nonsmokers),
+    x0=[1, 1],
+    bounds=[(1e-6, None), (1e-6, None)],
+    method="L-BFGS-B",
+)
+
+print("Beta-Binomial MLE Smokers:", res_smokers.x)
+print("Beta-Binomial MLE Nonsmokers:", res_nonsmokers.x)
+print("P MLE Smokers:", res_smokers.x[0] / (res_smokers.x[0] + res_smokers.x[1]))
+print(
+    "P MLE Nonsmokers:",
+    res_nonsmokers.x[0] / (res_nonsmokers.x[0] + res_nonsmokers.x[1]),
+)
+```
+
+Goodness of fit check
+
+```{python}
+
+theoretical_counts_nonsmokers = np.array(
+    [pmf_X(k, res_nonsmokers.x) * np.sum(n_nonsmokers) for k in n_cycles]
+)
+theoretical_counts_smokers = np.array(
+    [pmf_X(k, res_smokers.x) * np.sum(n_smokers) for k in n_cycles]
+)
+
+print("Theoretical counts vs actual counts (Smokers):")
+comparison_smokers = pd.DataFrame(
+    {
+        "Cycles": n_cycles,
+        "Observed": n_smokers,
+        "Expected": np.round(theoretical_counts_smokers, 1),
+    }
+)
+print(comparison_smokers)
+
+print("\nTheoretical counts vs actual counts (Nonsmokers):")
+comparison_nonsmokers = pd.DataFrame(
+    {
+        "Cycles": n_cycles,
+        "Observed": n_nonsmokers,
+        "Expected": np.round(theoretical_counts_nonsmokers, 1),
+    }
+)
+print(comparison_nonsmokers)
+
+theoretical_probabilities_smokers = theoretical_counts_smokers / np.sum(
+    theoretical_counts_smokers
+)
+theoretical_probabilities_nonsmokers = theoretical_counts_nonsmokers / np.sum(
+    theoretical_counts_nonsmokers
+)
+
+plt.subplot()
+plt.scatter(n_cycles, np.log(pk_smokers), label="Smokers")
+plt.plot(
+    n_cycles, np.log(theoretical_probabilities_smokers), label="Theoretical Smokers"
+)
+plt.scatter(n_cycles, np.log(pk_nonsmokers), label="Nonsmokers")
+plt.plot(
+    n_cycles,
+    np.log(theoretical_probabilities_nonsmokers),
+    label="Theoretical Nonsmokers",
+)
+plt.xlabel("Cycles")
+plt.ylabel("Probability")
+plt.legend()
+plt.show()
 ```
